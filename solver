@@ -1,0 +1,52 @@
+// Solver.cpp
+#include "Solver.h"
+
+Solver::Solver(Board& b, MoveQueue& q)
+    : board(b), queue(q), placed(0), backtracks(0), recorded(0), maxDepth(0) {}
+
+// Sends a move to the queue (up to the memory limit)
+void Solver::record(const Move& m) {
+    if (++recorded <= LIMIT) queue.enqueue(m);
+}
+
+// Recursive backtracking
+bool Solver::solve() {
+    int r, c;
+    if (!chooseCell(r, c)) return true;          // no empty cell: solved
+    return tryDigits(r, c);
+}
+
+bool Solver::tryDigits(int r, int c) {
+    for (int d = 1; d <= 9; d++) {
+        if (!board.setCell(r, c, d)) continue;
+        Move m = {r, c, d, PLACE};
+        stack.push(m);
+        placed++;
+        if (stack.size() > maxDepth) maxDepth = stack.size();
+        record(m);
+        if (solve()) return true;
+        stack.pop(m);                            // undo the last move
+        board.clearCell(m.row, m.col);
+        m.type = BACKTRACK;
+        backtracks++;
+        record(m);
+    }
+    return false;
+}
+
+// Plain version: first empty cell
+bool BacktrackingSolver::chooseCell(int& r, int& c) {
+    return board.findEmpty(r, c);
+}
+
+// Smart version: empty cell with the fewest possible digits
+bool SmartSolver::chooseCell(int& r, int& c) {
+    int best = 10;
+    for (int i = 0; i < 9; i++)
+        for (int j = 0; j < 9; j++) {
+            if (board.get(i, j) != 0) continue;
+            int n = board.countCandidates(i, j);
+            if (n < best) { best = n; r = i; c = j; }
+        }
+    return best != 10;
+}
