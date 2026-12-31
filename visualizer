@@ -1,0 +1,61 @@
+// Visualizer.cpp
+#include "Visualizer.h"
+#include <iostream>
+#include <limits>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
+
+// Turns on ANSI colours in the Windows console
+Visualizer::Visualizer() : speed(2) {
+#ifdef _WIN32
+    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD mode = 0;
+    if (GetConsoleMode(h, &mode)) SetConsoleMode(h, mode | 0x0004);
+#endif
+}
+
+std::string Visualizer::speedName() const {
+    const char* names[] = {"Slow", "Medium", "Fast", "Instant", "Step"};
+    return names[speed - 1];
+}
+
+void Visualizer::clearScreen() const { std::cout << "\033[2J\033[H"; }
+
+// Given = white, placed = green, current = yellow, conflict = red
+void Visualizer::draw(const Board& b, int curR, int curC) const {
+    const char* line = "+-------+-------+-------+\n";
+    for (int r = 0; r < 9; r++) {
+        if (r % 3 == 0) std::cout << line;
+        for (int c = 0; c < 9; c++) {
+            if (c % 3 == 0) std::cout << "| ";
+            int d = b.get(r, c);
+            const char* colour = "\033[92m";
+            if (b.isGiven(r, c)) colour = "\033[97;1m";
+            if (b.conflicts(r, c)) colour = "\033[91;1m";
+            if (r == curR && c == curC) colour = "\033[30;103m";
+            std::cout << colour;
+            if (d) std::cout << d; else std::cout << '.';
+            std::cout << "\033[0m ";
+        }
+        std::cout << "|\n";
+    }
+    std::cout << line;
+}
+
+// Delay between steps, or wait for Enter in step mode
+void Visualizer::wait() const {
+    std::cout.flush();
+    if (speed == 5) {
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        return;
+    }
+    int ms = speed == 1 ? 500 : speed == 2 ? 100 : 10;
+#ifdef _WIN32
+    Sleep(ms);
+#else
+    usleep(ms * 1000);
+#endif
+}
