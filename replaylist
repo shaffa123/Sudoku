@@ -1,0 +1,51 @@
+// ReplayList.cpp
+#include "ReplayList.h"
+#include <iostream>
+
+ReplayList::ReplayList() : head(nullptr), tail(nullptr), current(nullptr), count(0), position(0) {}
+ReplayList::~ReplayList() { clear(); }
+
+// Frees every node
+void ReplayList::clear() {
+    while (head) {
+        Node* n = head;
+        head = head->next;
+        delete n;
+    }
+    tail = current = nullptr;
+    count = position = 0;
+}
+
+// Insert at the tail, O(1)
+void ReplayList::addMove(const Move& m) {
+    Node* n = new Node{m, tail, nullptr};
+    if (tail) tail->next = n; else head = n;
+    tail = n;
+    count++;
+}
+
+bool ReplayList::stepForward(Move& m) {
+    Node* n = current ? current->next : head;
+    if (!n) return false;
+    current = n;
+    position++;
+    m = n->move;
+    return true;
+}
+
+// Returns the move to be reversed
+bool ReplayList::stepBack(Move& m) {
+    if (!current) return false;
+    m = current->move;
+    current = current->prev;
+    position--;
+    return true;
+}
+
+void ReplayList::printLast(int n) const {
+    if (!tail) { std::cout << "No moves yet. Solve a puzzle first.\n"; return; }
+    for (Node* p = tail; p && n > 0; p = p->prev, n--)
+        std::cout << (p->move.type == PLACE ? "PLACE     " : "BACKTRACK ")
+                  << p->move.digit << " at row " << p->move.row + 1
+                  << ", column " << p->move.col + 1 << "\n";
+}
