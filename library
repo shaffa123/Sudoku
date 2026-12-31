@@ -1,0 +1,92 @@
+/ PuzzleLibrary.cpp
+#include "PuzzleLibrary.h"
+#include <fstream>
+#include <iostream>
+#include <sstream>
+
+bool PuzzleLibrary::validText(const std::string& s) {
+    if (s.size() != 81) return false;
+    for (char ch : s)
+        if (ch < '0' || ch > '9') return false;
+    return true;
+}
+
+// Rejects bad text, duplicate names and a full library
+bool PuzzleLibrary::add(const std::string& name, const std::string& cells) {
+    if (count == MAX || name.empty() || !validText(cells)) return false;
+    for (int i = 0; i < count; i++)
+        if (items[i].name == name) return false;
+    int empty = 0;
+    for (char ch : cells)
+        if (ch == '0') empty++;
+    items[count++] = {name, cells, empty};
+    return true;
+}
+
+void PuzzleLibrary::addBuiltIn() {
+    add("Classic-01",
+        "530070000600195000098000060800060003400803001"
+        "700020006060000280000419005000080079");
+    add("Easy-01",
+        "034678912672195348198342567859761423426853791"
+        "713924856961537284287419635345286170");
+    add("Medium-01",
+        "000260701680070090190004500820100040004602900"
+        "050003028009300074040050036703018000");
+}
+
+// File format: one puzzle per line -> name 81digits
+int PuzzleLibrary::loadFile(const std::string& file) {
+    std::ifstream in(file);
+    if (!in) return -1;
+    std::string line;
+    int added = 0, number = 0;
+    while (std::getline(in, line)) {
+        number++;
+        std::istringstream ss(line);
+        std::string name, cells;
+        if (!(ss >> name)) continue;             // blank line
+        ss >> cells;
+        if (add(name, cells)) added++;
+        else std::cout << "Skipped line " << number << " (bad format or repeated name)\n";
+    }
+    return added;
+}
+
+// Recursive merge sort, O(n log n)
+void PuzzleLibrary::mergeSort(Puzzle a[], int left, int right, bool byName) {
+    if (left >= right) return;
+    int mid = (left + right) / 2;
+    mergeSort(a, left, mid, byName);
+    mergeSort(a, mid + 1, right, byName);
+    Puzzle* temp = new Puzzle[right - left + 1];
+    int i = left, j = mid + 1, k = 0;
+    while (i <= mid && j <= right) {
+        bool takeRight = byName ? a[j].name < a[i].name : a[j].empty < a[i].empty;
+        temp[k++] = takeRight ? a[j++] : a[i++];
+    }
+    while (i <= mid) temp[k++] = a[i++];
+    while (j <= right) temp[k++] = a[j++];
+    for (k = 0; k < right - left + 1; k++) a[left + k] = temp[k];
+    delete[] temp;
+}
+
+void PuzzleLibrary::sortByDifficulty() { mergeSort(items, 0, count - 1, false); }
+
+// Sort by name, then binary search
+int PuzzleLibrary::search(const std::string& name) {
+    mergeSort(items, 0, count - 1, true);
+    int low = 0, high = count - 1;
+    while (low <= high) {
+        int mid = (low + high) / 2;
+        if (items[mid].name == name) return mid;
+        if (items[mid].name < name) low = mid + 1;
+        else high = mid - 1;
+    }
+    return -1;
+}
+
+void PuzzleLibrary::list() const {
+    for (int i = 0; i < count; i++)
+        std::cout << i + 1 << ". " << items[i].name << "  (" << items[i].empty << " empty cells)\n";
+}
