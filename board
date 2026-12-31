@@ -1,0 +1,99 @@
+// Board.cpp
+#include "Board.h"
+
+Board::Board() { clear(); }
+
+// Empties the grid and all "used" flags
+void Board::clear() {
+    for (int r = 0; r < 9; r++)
+        for (int c = 0; c < 9; c++) { grid[r][c] = 0; given[r][c] = false; }
+    for (int i = 0; i < 9; i++)
+        for (int d = 0; d <= 9; d++)
+            rowUsed[i][d] = colUsed[i][d] = boxUsed[i][d] = false;
+}
+
+// Loads givens. Repeated digits are stored so they can be shown in red.
+bool Board::load(const std::string& text) {
+    if (text.size() != 81) return false;
+    for (char ch : text)
+        if (ch < '0' || ch > '9') return false;
+    clear();
+    for (int i = 0; i < 81; i++) {
+        int r = i / 9, c = i % 9, d = text[i] - '0';
+        if (d == 0) continue;
+        grid[r][c] = d;
+        given[r][c] = true;
+        rowUsed[r][d] = colUsed[c][d] = boxUsed[boxOf(r, c)][d] = true;
+    }
+    return true;
+}
+
+// O(1) rule check
+bool Board::isSafe(int r, int c, int d) const {
+    return !rowUsed[r][d] && !colUsed[c][d] && !boxUsed[boxOf(r, c)][d];
+}
+
+bool Board::setCell(int r, int c, int d) {
+    if (r < 0 || r > 8 || c < 0 || c > 8 || d < 1 || d > 9) return false;
+    if (grid[r][c] != 0 || !isSafe(r, c, d)) return false;
+    grid[r][c] = d;
+    rowUsed[r][d] = colUsed[c][d] = boxUsed[boxOf(r, c)][d] = true;
+    return true;
+}
+
+void Board::clearCell(int r, int c) {
+    int d = grid[r][c];
+    if (d == 0 || given[r][c]) return;           // givens are never removed
+    grid[r][c] = 0;
+    rowUsed[r][d] = colUsed[c][d] = boxUsed[boxOf(r, c)][d] = false;
+}
+
+// Row-by-row search for the first empty cell
+bool Board::findEmpty(int& r, int& c) const {
+    for (r = 0; r < 9; r++)
+        for (c = 0; c < 9; c++)
+            if (grid[r][c] == 0) return true;
+    return false;
+}
+
+// True if the same digit appears again in the row, column or box
+bool Board::conflicts(int r, int c) const {
+    int d = grid[r][c];
+    if (d == 0) return false;
+    for (int i = 0; i < 9; i++) {
+        if (i != c && grid[r][i] == d) return true;
+        if (i != r && grid[i][c] == d) return true;
+        int br = (r / 3) * 3 + i / 3, bc = (c / 3) * 3 + i % 3;
+        if ((br != r || bc != c) && grid[br][bc] == d) return true;
+    }
+    return false;
+}
+
+bool Board::isValid() const {
+    for (int r = 0; r < 9; r++)
+        for (int c = 0; c < 9; c++)
+            if (conflicts(r, c)) return false;
+    return true;
+}
+
+int Board::countCandidates(int r, int c) const {
+    int n = 0;
+    for (int d = 1; d <= 9; d++)
+        if (isSafe(r, c, d)) n++;
+    return n;
+}
+
+int Board::emptyCount() const {
+    int n = 0;
+    for (int r = 0; r < 9; r++)
+        for (int c = 0; c < 9; c++)
+            if (grid[r][c] == 0) n++;
+    return n;
+}
+
+std::string Board::toString() const {
+    std::string s;
+    for (int r = 0; r < 9; r++)
+        for (int c = 0; c < 9; c++) s += char('0' + grid[r][c]);
+    return s;
+}
